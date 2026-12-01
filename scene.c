@@ -15,7 +15,7 @@
 #define VELOCIDADE_TACA 48.0f
 #define VELOCIDADE_BOLA 3.2f
 #define RAIO_BOLA 0.48f
-#define LIMITE_BOLA_X 4.0f
+#define LIMITE_BOLA_X (SALA_LIMITE_X - RAIO_BOLA)
 #define POS_BOLA_Z 2.8f
 
 /* A animacao comeca ativa para que a taca e a bola ja se movimentem ao abrir. */
@@ -95,13 +95,17 @@ static void desenhaTextoCentralizado(float x, float y, float z,
 
     const GLboolean luzLigada = glIsEnabled(GL_LIGHTING);
     const GLboolean profundidadeLigada = glIsEnabled(GL_DEPTH_TEST);
+    GLboolean escritaProfundidade;
     const int larguraTexto = glutBitmapLength(fonte, (const unsigned char *)texto);
     const char *letra;
 
-    /* O texto e uma legenda 2D sobre uma placa 3D: desenha por ultimo,
-       sem iluminacao e sem que outras faces escondam parte dos caracteres. */
+    /* O texto continua sem iluminacao, mas respeita a profundidade da cena:
+       objetos mais proximos da camera, como a bola, podem ocultar as letras.
+       A mascara de escrita fica desligada para o texto nao alterar o z-buffer. */
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &escritaProfundidade);
     glDisable(GL_LIGHTING);
-    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
     glColor3f(1.0f, 0.88f, 0.58f);
     glRasterPos3f(x, y, z);
     glBitmap(0, 0, 0.0f, 0.0f, -(GLfloat)larguraTexto * 0.5f, 0.0f, NULL);
@@ -113,8 +117,9 @@ static void desenhaTextoCentralizado(float x, float y, float z,
         ++letra;
     }
 
-    if (profundidadeLigada)
-        glEnable(GL_DEPTH_TEST);
+    glDepthMask(escritaProfundidade);
+    if (!profundidadeLigada)
+        glDisable(GL_DEPTH_TEST);
     if (luzLigada)
         glEnable(GL_LIGHTING);
 }
