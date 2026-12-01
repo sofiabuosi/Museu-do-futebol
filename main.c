@@ -153,7 +153,7 @@ int main(int argc, char **argv)
     glutInit(&argc, argv);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
     glutInitWindowSize(largura, altura);
-    glutCreateWindow("Museu da Historia do Futebol");
+    glutCreateWindow("Museu do Futebol");
     glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_GLUTMAINLOOP_RETURNS);
 
     inicializa();
