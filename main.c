@@ -1,4 +1,4 @@
-#include <GL/glut.h>
+#include <GL/freeglut.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "camera.h"
@@ -62,6 +62,18 @@ static void teclado(unsigned char tecla, int x, int y)
         case 'E':
             moveVertical(-0.30f);
             break;
+        case 'f':
+        case 'F':
+            usaFlat();
+            break;
+        case 'g':
+        case 'G':
+            usaSmooth();
+            break;
+        case 'l':
+        case 'L':
+            alternaIluminacao();
+            break;
         case 'p':
         case 'P':
             usaPerspectiva();
@@ -74,13 +86,14 @@ static void teclado(unsigned char tecla, int x, int y)
             alternaAnimacao();
             break;
         case 27:
-            exit(0);
+            /* Encerra o loop do FreeGLUT para que main() retorne normalmente
+               e o processo termine tambem no terminal que iniciou o programa. */
+            glutLeaveMainLoop();
             break;
         default:
             break;
     }
 
-    // TODO Encontro 3: usar L para alternar os controles de iluminacao.
     glutPostRedisplay();
 }
 
@@ -126,8 +139,12 @@ static void inicializa(void)
 static void imprimeComandos(void)
 {
     printf("Controles do Museu 3D:\n");
-    printf("W/S: frente/tras | A/D: esquerda/direita | Q/E: subir/descer\n");
+    printf("W/S: frente/tras (em O tambem aproxima/afasta o enquadramento)\n");
+    printf("A/D: esquerda/direita | Q/E: subir/descer sem inclinar a camera\n");
     printf("Setas: girar a camera | P: perspectiva | O: ortografica\n");
+    printf("F: Flat Shading (facetas) | G: Smooth Shading (suave)\n");
+    printf("L: ciclar iluminacao: escuro -> duas fontes pontuais originais -> tres spots (modo extra)\n");
+    printf("   Ao iniciar: modo escuro. Pressione L uma vez para as duas fontes originais e duas vezes para os tres spots.\n");
     printf("Espaco: iniciar/pausar a animacao | ESC: sair\n");
 }
 
@@ -137,6 +154,7 @@ int main(int argc, char **argv)
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
     glutInitWindowSize(largura, altura);
     glutCreateWindow("Museu da Historia do Futebol");
+    glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_GLUTMAINLOOP_RETURNS);
 
     inicializa();
     imprimeComandos();
@@ -148,5 +166,6 @@ int main(int argc, char **argv)
     glutIdleFunc(idle);
     glutMainLoop();
 
+    printf("Museu encerrado.\n");
     return 0;
 }

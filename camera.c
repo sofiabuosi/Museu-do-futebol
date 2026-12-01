@@ -6,15 +6,19 @@
 #define LIMITE_X 9.0f
 #define LIMITE_Z 7.0f
 #define ALTURA_MINIMA_CAMERA 1.0f
-#define ALTURA_MAXIMA_CAMERA 6.5f
+#define ALTURA_MAXIMA_CAMERA 5.0f
+#define PITCH_MIN_ORTOGRAFICO (-9.0f)
+#define PITCH_MAX_ORTOGRAFICO (6.0f)
 /* A camera comeca dentro da sala, olhando para -Z, com pequena inclinacao para baixo.
-   O alvo e posicao + frente; o vetor up do gluLookAt permanece (0, 1, 0). */
+   O alvo e posicao + frente; o vetor up ortogonal e calculado em aplicaCamera(). */
 static float camX = 0.0f;
 static float camY = 2.5f;
 static float camZ = 7.0f;
 static float yaw = -90.0f;
-static float pitch = -7.0f;
+static float pitch = -4.0f;
 static int perspectiva = 1;
+/* Escala do volume ortografico. Ajusta o enquadramento sem introduzir perspectiva. */
+static float escalaOrto = 1.0f;
 
 static float limita(float valor, float minimo, float maximo)
 {
@@ -49,8 +53,9 @@ void inicializaCamera(void)
     camY = 2.5f;
     camZ = 7.0f;
     yaw = -90.0f;
-    pitch = -7.0f;
+    pitch = -4.0f;
     perspectiva = 1;
+    escalaOrto = 1.0f;
 }
 
 void aplicaCamera(void)
@@ -58,14 +63,23 @@ void aplicaCamera(void)
     float frenteX;
     float frenteY;
     float frenteZ;
+    float yawRad = yaw * GRAUS_PARA_RADIANOS;
+    float pitchRad = pitch * GRAUS_PARA_RADIANOS;
+    float cimaX = -cosf(yawRad) * sinf(pitchRad);
+    float cimaY = cosf(pitchRad);
+    float cimaZ = -sinf(yawRad) * sinf(pitchRad);
 
     calculaFrente(&frenteX, &frenteY, &frenteZ);
 
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
+
+    /* Calcula uma base ortonormal da camera. O vetor cima e perpendicular
+       a direcao de visao e ao vetor direita, evitando inclinacao lateral
+       ou instabilidade do gluLookAt nos limites permitidos de pitch. */
     gluLookAt(camX, camY, camZ,
               camX + frenteX, camY + frenteY, camZ + frenteZ,
-              0.0f, 1.0f, 0.0f);
+              cimaX, cimaY, cimaZ);
 }
 
 void configuraProjecao(int largura, int altura)
@@ -82,13 +96,14 @@ void configuraProjecao(int largura, int altura)
     }
     else
     {
-        /* Ortografica: mantem o tamanho aparente sem convergencia das linhas. */
-        const float metadeAltura = 8.5f;
+        /* Ortografica: volume de visualizacao com planos de recorte validos.
+           No OpenGL, near e far sao distancias positivas a partir da camera. */
+        const float metadeAltura = 7.5f * escalaOrto;
         const float metadeLargura = metadeAltura * aspecto;
 
         glOrtho(-metadeLargura, metadeLargura,
                 -metadeAltura, metadeAltura,
-                -50.0, 50.0);
+                0.1, 100.0);
     }
 
     glMatrixMode(GL_MODELVIEW);
@@ -97,11 +112,18 @@ void configuraProjecao(int largura, int altura)
 void usaPerspectiva(void)
 {
     perspectiva = 1;
+    escalaOrto = 1.0f;
 }
 
 void usaOrtografica(void)
 {
     perspectiva = 0;
+    escalaOrto = 1.0f;
+
+    /* Ao entrar em ortografica, limita a inclinacao a faixa que mantem
+       a linha de visao na altura dos expositores, evitando enquadrar apenas
+       o teto ou o piso ao atingir o fim do movimento das setas. */
+    pitch = limita(pitch, PITCH_MIN_ORTOGRAFICO, PITCH_MAX_ORTOGRAFICO);
 }
 
 void moveFrente(float distancia)
@@ -118,6 +140,16 @@ void moveFrente(float distancia)
         camX += (frenteX / comprimento) * distancia;
         camZ += (frenteZ / comprimento) * distancia;
     }
+
+    /* Na ortografica, deslocar a camera ao longo do eixo de visao nao muda
+       o tamanho aparente dos objetos. Por isso W/S tambem ajustam o volume
+       de visualizacao, mantendo a projecao ortografica (sem perspectiva). */
+    if (!perspectiva)
+    {
+        const float fatorZoom = (distancia >= 0.0f) ? 0.94f : 1.064f;
+        escalaOrto = limita(escalaOrto * fatorZoom, 0.55f, 1.80f);
+    }
+
     limitaPosicao();
 }
 
@@ -132,9 +164,11 @@ void moveLateral(float distancia)
 
     calculaFrente(&frenteX, &frenteY, &frenteZ);
 
-    /* frente x up (0,1,0) produz direita = (frenteZ, 0, -frenteX). */
-    direitaX = frenteZ;
-    direitaZ = -frenteX;
+    /* Para yaw inicial de -90 graus, a camera olha para -Z.
+       O vetor direita correto e (-frenteZ, 0, frenteX), portanto
+       A (distancia negativa) diminui X e move para a esquerda. */
+    direitaX = -frenteZ;
+    direitaZ = frenteX;
     comprimento = sqrtf(direitaX * direitaX + direitaZ * direitaZ);
     if (comprimento > 0.0f)
     {
@@ -146,6 +180,10 @@ void moveLateral(float distancia)
 
 void moveVertical(float distancia)
 {
+    /* Q/E mudam somente a altura da camera. A orientacao permanece estavel;
+       alterar pitch a cada movimento fazia o horizonte girar e podia
+       desorganizar a visualizacao ortografica. A inclinacao e controlada
+       exclusivamente pelas setas. */
     camY += distancia;
     limitaPosicao();
 }
@@ -157,5 +195,13 @@ void giraYaw(float graus)
 
 void giraPitch(float graus)
 {
-    pitch = limita(pitch + graus, -89.0f, 89.0f);
+    /* A sala e relativamente rasa: uma inclinacao vertical grande faz a
+       linha de visao passar acima ou abaixo das pecas. No modo ortografico,
+       usamos uma faixa curta (-9 a +6 graus) para manter os tres expositores
+       enquadrados. Na perspectiva, a faixa maior permanece disponivel. */
+    if (perspectiva)
+        pitch = limita(pitch + graus, -70.0f, 70.0f);
+    else
+        pitch = limita(pitch + graus,
+                       PITCH_MIN_ORTOGRAFICO, PITCH_MAX_ORTOGRAFICO);
 }
