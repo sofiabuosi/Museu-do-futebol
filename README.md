@@ -1,6 +1,6 @@
 # Museu do Futebol — Computação Gráfica
 
-Projeto de museu virtual 3D desenvolvido em C com OpenGL, GLU e GLUT, conforme o enunciado de Computação Gráfica da UFSJ.
+Projeto de museu virtual 3D desenvolvido em C com OpenGL, GLU e GLUT.
 
 ## Exposição
 
@@ -33,7 +33,7 @@ make
 
 O programa utiliza a implementação FreeGLUT (incluída em `freeglut3-dev`) para encerrar corretamente o loop da janela ao pressionar ESC.
 
-Alternativamente, compile diretamente:
+Ou compile diretamente:
 
 ```bash
 gcc -Wall -Wextra -pedantic -std=c99 main.c camera.c scene.c -o museu -lglut -lGLU -lGL -lm
