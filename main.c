@@ -7,32 +7,34 @@
 static int largura = 1000;
 static int altura = 700;
 
-static void desenho(void)
-{
+// Renderiza um frame com a projecao, a camera e a cena atualizadas.
+void desenho() {
+    // Limpa a imagem anterior e o buffer de profundidade antes de desenhar.
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     configuraProjecao(largura, altura);
     aplicaCamera();
     desenhaCena();
 
+    // Apresenta o frame pronto na janela com double buffering.
     glutSwapBuffers();
 }
 
-static void reshape(int w, int h)
-{
+// Atualiza a area de desenho e evita dimensoes zero ao redimensionar a janela.
+void reshape(int w, int h) {
     largura = (w > 0) ? w : 1;
     altura = (h > 0) ? h : 1;
     glViewport(0, 0, largura, altura);
 }
 
-static void idle(void)
-{
+// Avanca a animacao e solicita outro frame enquanto a janela esta ociosa.
+void idle() {
     atualizaAnimacao();
     glutPostRedisplay();
 }
 
-static void teclado(unsigned char tecla, int x, int y)
-{
+// Encaminha as teclas para os controles de camera, cena e animacao.
+void teclado(unsigned char tecla, int x, int y) {
     (void)x;
     (void)y;
 
@@ -86,8 +88,7 @@ static void teclado(unsigned char tecla, int x, int y)
             alternaAnimacao();
             break;
         case 27:
-            /* Encerra o loop do FreeGLUT para que main() retorne normalmente
-               e o processo termine tambem no terminal que iniciou o programa. */
+            // Encerra o loop para que o programa retorne ao terminal.
             glutLeaveMainLoop();
             break;
         default:
@@ -97,8 +98,8 @@ static void teclado(unsigned char tecla, int x, int y)
     glutPostRedisplay();
 }
 
-static void tecladoEspecial(int tecla, int x, int y)
-{
+// Usa as setas para ajustar a orientacao da camera.
+void tecladoEspecial(int tecla, int x, int y) {
     (void)x;
     (void)y;
 
@@ -123,8 +124,8 @@ static void tecladoEspecial(int tecla, int x, int y)
     glutPostRedisplay();
 }
 
-static void inicializa(void)
-{
+// Configura os estados iniciais do OpenGL e inicializa camera e cena.
+void inicializa() {
     glClearColor(0.08f, 0.08f, 0.10f, 1.0f);
 
     glEnable(GL_DEPTH_TEST);
@@ -136,8 +137,8 @@ static void inicializa(void)
     inicializaCena();
 }
 
-static void imprimeComandos(void)
-{
+// Exibe no terminal os controles disponiveis durante a execucao.
+void imprimeComandos() {
     printf("Controles do Museu 3D:\n");
     printf("W/S: frente/tras (em O tambem aproxima/afasta o enquadramento)\n");
     printf("A/D: esquerda/direita | Q/E: subir/descer sem inclinar a camera\n");
@@ -148,12 +149,13 @@ static void imprimeComandos(void)
     printf("Espaco: iniciar/pausar a animacao | ESC: sair\n");
 }
 
-int main(int argc, char **argv)
-{
+// Cria a janela, registra os callbacks e inicia o loop principal do FreeGLUT.
+int main(int argc, char **argv) {
     glutInit(&argc, argv);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
     glutInitWindowSize(largura, altura);
     glutCreateWindow("Museu do Futebol");
+    // Faz o fechamento da janela retornar do loop principal normalmente.
     glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_GLUTMAINLOOP_RETURNS);
 
     inicializa();

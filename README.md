@@ -88,7 +88,3 @@ make clean
 - `camera.c` / `camera.h`: câmera e projeções.
 - `scene.c` / `scene.h`: ambiente, iluminação, materiais, objetos e animações.
 - `Makefile`: compilação simplificada.
-
-## Relatório
-
-O enunciado também exige um relatório em PDF com identificação da dupla, descrição da cena, parâmetros de câmera e projeções, iluminação, materiais, animação, dificuldades, contribuição de cada integrante, uso de ferramentas externas/IA, conclusão e referências. Os dados da dupla e as capturas de tela devem ser acrescentados pelos integrantes após executar o projeto. O uso de IA na implementação deve ser declarado no relatório, conforme a seção 7 do enunciado.

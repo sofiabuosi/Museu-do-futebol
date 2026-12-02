@@ -18,32 +18,28 @@
 #define LIMITE_BOLA_X (SALA_LIMITE_X - RAIO_BOLA)
 #define POS_BOLA_Z 2.8f
 
-/* A animacao comeca ativa para que a taca e a bola ja se movimentem ao abrir. */
-static int animacaoLigada = 1;
-enum ModoIluminacao
-{
-    MODO_ESCURO = 0,  /* estado inicial: sala escura */
-    MODO_PONTUAL = 1, /* modo principal do enunciado: duas fontes pontuais */
-    MODO_SPOTS = 2    /* modo extra: tres luminarias direcionais */
-};
+// A animacao comeca ativa para a taca e a bola ja se moverem ao abrir.
+int animacaoLigada = 1;
+#define MODO_ESCURO 0  // Estado inicial: sala escura.
+#define MODO_PONTUAL 1 // Duas fontes pontuais.
+#define MODO_SPOTS 2   // Tres luminarias direcionais.
 
-/* A cena abre escura. L percorre: escuro -> duas fontes pontuais ->
-   tres spots (extra) -> escuro. Assim, duas pressoes em L ativam o extra. */
-static int modoIluminacao = MODO_ESCURO;
-static int sombreamentoSuave = 1;
-static float anguloAnimacao = 0.0f;
-static float bolaX = -LIMITE_BOLA_X;
-static float direcaoBola = 1.0f;
-static float rotacaoBola = 0.0f;
-static float faseQuicada = 0.0f;
-static float alturaBola = RAIO_BOLA;
-static int ultimoTempoAnimacao = 0;
-static GLUquadric *quadric = NULL;
+// L alterna entre escuro, luz pontual e spots, nessa ordem.
+int modoIluminacao = MODO_ESCURO;
+int sombreamentoSuave = 1;
+float anguloAnimacao = 0.0f;
+float bolaX = -LIMITE_BOLA_X;
+float direcaoBola = 1.0f;
+float rotacaoBola = 0.0f;
+float faseQuicada = 0.0f;
+float alturaBola = RAIO_BOLA;
+int ultimoTempoAnimacao = 0;
+GLUquadric *quadric = NULL;
 
-static void desenhaBloco(float x, float y, float z,
+// Desenha um cubo unitario transformado e colorido para compor a sala.
+void desenhaBloco(float x, float y, float z,
                          float largura, float altura, float profundidade,
-                         float rotacaoZ, float vermelho, float verde, float azul)
-{
+                         float rotacaoZ, float vermelho, float verde, float azul) {
     glPushMatrix();
         glTranslatef(x, y, z);
         glRotatef(rotacaoZ, 0.0f, 0.0f, 1.0f);
@@ -53,9 +49,9 @@ static void desenhaBloco(float x, float y, float z,
     glPopMatrix();
 }
 
-static void desenhaCilindroY(float x, float y, float z,
-                             float raioInferior, float raioSuperior, float altura)
-{
+// Desenha um cilindro vertical; depende do quadric criado na inicializacao.
+void desenhaCilindroY(float x, float y, float z,
+                             float raioInferior, float raioSuperior, float altura) {
     if (quadric == NULL)
         return;
 
@@ -69,10 +65,10 @@ static void desenhaCilindroY(float x, float y, float z,
     glPopMatrix();
 }
 
-static void desenhaParede(float x1, float z1, float x2, float z2,
+// Cria uma parede entre dois pontos, com normal e cor informadas.
+void desenhaParede(float x1, float z1, float x2, float z2,
                           float nx, float ny, float nz,
-                          float vermelho, float verde, float azul)
-{
+                          float vermelho, float verde, float azul) {
     glPushMatrix();
         glColor3f(vermelho, verde, azul);
         glBegin(GL_QUADS);
@@ -85,11 +81,10 @@ static void desenhaParede(float x1, float z1, float x2, float z2,
     glPopMatrix();
 }
 
-static void desenhaTextoCentralizado(float x, float y, float z,
-                                       const char *texto, void *fonte)
-{
-    /* No modo escuro, as letras das placas tambem devem desaparecer.
-       As placas fisicas continuam na cena, mas sem letreiros visiveis. */
+// Centraliza o texto no ponto indicado e restaura os estados de renderizacao.
+void desenhaTextoCentralizado(float x, float y, float z,
+                                       const char *texto, void *fonte) {
+    // No modo escuro, as placas ficam sem letreiros visiveis.
     if (modoIluminacao == MODO_ESCURO)
         return;
 
@@ -99,9 +94,8 @@ static void desenhaTextoCentralizado(float x, float y, float z,
     const int larguraTexto = glutBitmapLength(fonte, (const unsigned char *)texto);
     const char *letra;
 
-    /* O texto continua sem iluminacao, mas respeita a profundidade da cena:
-       objetos mais proximos da camera, como a bola, podem ocultar as letras.
-       A mascara de escrita fica desligada para o texto nao alterar o z-buffer. */
+    // O teste de profundidade deixa objetos proximos cobrirem o texto; a mascara
+    // impede que as letras alterem o z-buffer usado pelo restante da cena.
     glGetBooleanv(GL_DEPTH_WRITEMASK, &escritaProfundidade);
     glDisable(GL_LIGHTING);
     glEnable(GL_DEPTH_TEST);
@@ -125,8 +119,8 @@ static void desenhaTextoCentralizado(float x, float y, float z,
 }
 
 
-static void desenhaPlacaTitulo(void)
-{
+// Desenha o letreiro principal na parede do fundo.
+void desenhaPlacaTitulo() {
     const char *titulo = "MUSEU DO FUTEBOL";
 
     glPushMatrix();
@@ -146,17 +140,16 @@ static void desenhaPlacaTitulo(void)
                              titulo, GLUT_BITMAP_HELVETICA_18);
 }
 
-static void desenhaLuminaria(float x, float z)
-{
+// Desenha a luminaria do teto e acende a lente apenas no modo de spots.
+void desenhaLuminaria(float x, float z) {
     const GLfloat emissaoLenteAcesa[] = {0.95f, 0.78f, 0.52f, 1.0f};
     const GLfloat emissaoZero[] = {0.0f, 0.0f, 0.0f, 1.0f};
 
-    /* Corpo preto, rente ao teto, inspirado na luminaria de referencia. */
+    // Corpo escuro, rente ao teto.
     desenhaBloco(x, 6.68f, z, 0.62f, 0.20f, 0.48f,
                  0.0f, 0.035f, 0.040f, 0.048f);
 
-    /* As lentes so acendem no modo extra de tres spots. No modo pontual,
-       as duas fontes do enunciado iluminam a sala sem ativar as luminarias. */
+    // As lentes indicam apenas o modo de spots; a luz pontual nao as acende.
     if (modoIluminacao == MODO_SPOTS)
         glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emissaoLenteAcesa);
     else
@@ -170,21 +163,21 @@ static void desenhaLuminaria(float x, float z)
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emissaoZero);
 }
 
-static void desenhaTeto(void)
-{
-    /* Laje escura integrada ao topo das paredes da sala. */
+// Fecha a sala e posiciona uma luminaria sobre cada expositor.
+void desenhaTeto() {
+    // Laje escura alinhada ao topo das paredes.
     desenhaBloco(0.0f, 6.91f, 0.0f,
                  20.15f, 0.22f, 16.15f, 0.0f,
                  0.105f, 0.125f, 0.15f);
 
-    /* Um foco por peca, no mesmo eixo de cada expositor. */
+    // Um foco por expositor.
     desenhaLuminaria(POS_CORINTHIANS_X, POS_OBRAS_Z);
     desenhaLuminaria(POS_TACA_X, POS_OBRAS_Z);
     desenhaLuminaria(POS_ATLETICO_X, POS_OBRAS_Z);
 }
 
-static void desenhaAmbiente(void)
-{
+// Monta piso, paredes, teto, rodapes e o titulo da sala.
+void desenhaAmbiente() {
     glPushMatrix();
         glColor3f(0.34f, 0.32f, 0.29f);
         glBegin(GL_QUADS);
@@ -196,7 +189,7 @@ static void desenhaAmbiente(void)
         glEnd();
     glPopMatrix();
 
-    /* Tapete central: pequeno deslocamento vertical evita conflito com o piso. */
+    // O tapete fica ligeiramente acima do piso para evitar sobreposicao visual.
     glPushMatrix();
         glTranslatef(0.0f, 0.012f, 0.8f);
         glScalef(13.0f, 1.0f, 4.2f);
@@ -210,7 +203,7 @@ static void desenhaAmbiente(void)
         glEnd();
     glPopMatrix();
 
-    /* Paredes de fundo, esquerda e direita; todas voltadas para o interior. */
+    // Paredes do fundo e das laterais, com as faces voltadas para dentro.
     desenhaParede(-SALA_LIMITE_X, SALA_FUNDO_Z,
                    SALA_LIMITE_X, SALA_FUNDO_Z,
                    0.0f, 0.0f, 1.0f, 0.24f, 0.27f, 0.30f);
@@ -221,7 +214,7 @@ static void desenhaAmbiente(void)
                   SALA_LIMITE_X, SALA_FRENTE_Z,
                   -1.0f, 0.0f, 0.0f, 0.19f, 0.22f, 0.25f);
 
-    /* Parede frontal com abertura central para a porta. */
+    // Abertura central na parede frontal para formar a entrada.
     glPushMatrix();
         glColor3f(0.19f, 0.22f, 0.25f);
         glBegin(GL_QUADS);
@@ -243,10 +236,10 @@ static void desenhaAmbiente(void)
         glEnd();
     glPopMatrix();
 
-    /* O teto fecha a sala e sustenta os tres focos da exposicao. */
+    // O teto tambem sustenta os tres focos da exposicao.
     desenhaTeto();
 
-    /* Faixas de rodape nas tres paredes solidas. */
+    // Rodapes nas paredes sem abertura.
     desenhaBloco(0.0f, 0.16f, SALA_FUNDO_Z + 0.06f,
                  20.0f, 0.32f, 0.12f, 0.0f, 0.46f, 0.35f, 0.20f);
     desenhaBloco(-SALA_LIMITE_X + 0.06f, 0.16f, 0.0f,
@@ -257,10 +250,9 @@ static void desenhaAmbiente(void)
     desenhaPlacaTitulo();
 }
 
-static void configuraIluminacao(void)
-{
-    /* Parametros do modo original do projeto: duas fontes pontuais neutras,
-       simetricas e sem direcionamento (nao sao spotlights). */
+// Configura as fontes de luz conforme o modo selecionado.
+void configuraIluminacao() {
+    // O modo pontual usa duas fontes neutras, simetricas e sem direcao.
     const GLfloat ambienteGlobal[] = {0.24f, 0.24f, 0.26f, 1.0f};
     const GLfloat ambienteLuz[] = {0.02f, 0.02f, 0.02f, 1.0f};
     const GLfloat difusaEsquerda[] = {0.48f, 0.48f, 0.46f, 1.0f};
@@ -271,7 +263,7 @@ static void configuraIluminacao(void)
         { 4.0f, 5.5f, 1.0f, 1.0f}
     };
 
-    /* Configuracao exclusiva do modo extra de tres spots. */
+    // Parametros usados pelo modo extra de tres spots.
     const GLfloat ambienteEscuro[] = {0.012f, 0.012f, 0.014f, 1.0f};
     const GLfloat ambienteSpots[] = {0.075f, 0.070f, 0.062f, 1.0f};
     const GLfloat ambienteSpot[] = {0.008f, 0.008f, 0.008f, 1.0f};
@@ -283,7 +275,7 @@ static void configuraIluminacao(void)
         {POS_TACA_X,        6.54f, POS_OBRAS_Z, 1.0f},
         {POS_ATLETICO_X,    6.54f, POS_OBRAS_Z, 1.0f}
     };
-    /* Luz auxiliar invisivel: apenas preenchimento ambiental no modo extra. */
+    // Luz auxiliar de preenchimento; nao corresponde a um foco visivel.
     const GLfloat posicaoPreenchimento[] = {0.0f, 5.25f, 2.80f, 1.0f};
     const GLfloat ambientePreenchimento[] = {0.025f, 0.023f, 0.020f, 1.0f};
     const GLfloat difusaPreenchimento[] = {0.52f, 0.49f, 0.43f, 1.0f};
@@ -293,22 +285,20 @@ static void configuraIluminacao(void)
     glEnable(GL_LIGHTING);
     glLightModeli(GL_LIGHT_MODEL_LOCAL_VIEWER, GL_TRUE);
 
-    /* Limpa os quatro canais usados pelos modos antes de configurar o atual. */
+    // Desliga as fontes anteriores antes de habilitar o conjunto atual.
     for (i = 0; i < 4; ++i)
         glDisable((GLenum)(GL_LIGHT0 + i));
 
     if (modoIluminacao == MODO_ESCURO)
     {
-        /* Mantem o modo escuro da versao anterior: fontes apagadas e pouco
-           ambiente, para que a sala e as pecas fiquem visivelmente escuras. */
+        // Pouca luz ambiente preserva a aparencia escura sem fontes ativas.
         glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambienteEscuro);
         return;
     }
 
     if (modoIluminacao == MODO_PONTUAL)
     {
-        /* Implementacao original do trabalho: duas fontes pontuais neutras.
-           Nao ha cutoff, direcao de spot nem luz concentrada nos objetos. */
+        // As duas fontes sao pontuais, sem cone de concentracao.
         glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambienteGlobal);
         glEnable(GL_LIGHT0);
         glEnable(GL_LIGHT1);
@@ -317,8 +307,7 @@ static void configuraIluminacao(void)
         glLightfv(GL_LIGHT0, GL_DIFFUSE, difusaEsquerda);
         glLightfv(GL_LIGHT0, GL_SPECULAR, especularLuz);
         glLightfv(GL_LIGHT0, GL_POSITION, posicoesPontuais[0]);
-        /* Reseta o cutoff caso o modo spot tenha sido usado antes: 180 graus
-           faz a fonte voltar a ser pontual, sem cone de concentracao. */
+        // O cutoff de 180 graus remove o cone deixado pelo modo spot.
         glLightf(GL_LIGHT0, GL_SPOT_CUTOFF, 180.0f);
         glLightf(GL_LIGHT0, GL_CONSTANT_ATTENUATION, 1.0f);
         glLightf(GL_LIGHT0, GL_LINEAR_ATTENUATION, 0.008f);
@@ -335,7 +324,7 @@ static void configuraIluminacao(void)
         return;
     }
 
-    /* Modo extra: os tres unicos focos direcionais da cena. */
+    // Configura os tres focos direcionais do modo extra.
     glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambienteSpots);
     for (i = 0; i < 3; ++i)
     {
@@ -363,10 +352,9 @@ static void configuraIluminacao(void)
     glLightf(GL_LIGHT3, GL_QUADRATIC_ATTENUATION, 0.0018f);
 }
 
-static void desenhaConeLuz(float centroX, float centroZ)
-{
-    /* Dois invólucros translucidos simulam a dispersao no ar: o interno
-       representa o nucleo mais intenso e o externo, a borda suave do facho. */
+// Desenha o volume translucido de luz de um spot.
+void desenhaConeLuz(float centroX, float centroZ) {
+    // Duas camadas suavizam o nucleo e as bordas do facho.
     const int segmentos = 48;
     const float alturas[] = {6.49f, 5.55f, 4.55f, 3.45f, 2.25f, 0.08f};
     const float raios[]   = {0.035f, 0.43f, 0.82f, 1.22f, 1.62f, 2.05f};
@@ -406,13 +394,12 @@ static void desenhaConeLuz(float centroX, float centroZ)
     }
 }
 
-static void desenhaFachosDeLuz(void)
-{
+// Desenha os cones antes dos objetos para que a geometria os oculte.
+void desenhaFachosDeLuz() {
     if (modoIluminacao != MODO_SPOTS)
         return;
 
-    /* A geometria translucida fica atras dos objetos na ordem de desenho.
-       O teste de profundidade impede que o facho atravesse paredes e pecas. */
+    // O teste de profundidade impede o facho de atravessar paredes e pecas.
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT |
                  GL_DEPTH_BUFFER_BIT | GL_POLYGON_BIT | GL_LIGHTING_BIT);
     glDisable(GL_LIGHTING);
@@ -430,15 +417,14 @@ static void desenhaFachosDeLuz(void)
     glPopAttrib();
 }
 
-static void configuraMaterial(const GLfloat especular[4], GLfloat brilho)
-{
+// Aplica brilho e reflexo especular ao material atual.
+void configuraMaterial(const GLfloat especular[4], GLfloat brilho) {
     glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, especular);
     glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, brilho);
 }
 
-void desenhaPedestal(float x, float z)
-{
-    /* Cada bloco e transladado para a posicao indicada e escalado a sua dimensao. */
+void desenhaPedestal(float x, float z) {
+    // Empilha tres blocos na posicao do expositor.
     glPushMatrix();
         glTranslatef(x, 0.0f, z);
         desenhaBloco(0.0f, 0.12f, 0.0f, 2.45f, 0.24f, 1.65f,
@@ -450,8 +436,8 @@ void desenhaPedestal(float x, float z)
     glPopMatrix();
 }
 
-void desenhaPlaca(float x, float y, float z, const char *texto)
-{
+void desenhaPlaca(float x, float y, float z, const char *texto) {
+    // Desenha a base da placa e centraliza sua legenda.
     glPushMatrix();
         glTranslatef(x, y, z);
         glScalef(2.85f, 0.42f, 1.0f);
@@ -469,17 +455,16 @@ void desenhaPlaca(float x, float y, float z, const char *texto)
                              texto, GLUT_BITMAP_HELVETICA_12);
 }
 
-static void desenhaCabide(void)
-{
-    /* A haste cilindrica e a barra em cubo formam o cabide atras da camisa. */
+// Monta o cabide que aparece atras das camisas.
+void desenhaCabide() {
     desenhaBloco(0.0f, 1.60f, -0.14f, 1.42f, 0.07f, 0.07f,
                  0.0f, 0.50f, 0.34f, 0.16f);
     glColor3f(0.50f, 0.34f, 0.16f);
     desenhaCilindroY(0.0f, 1.62f, -0.14f, 0.035f, 0.035f, 0.28f);
 }
 
-static void desenhaEscudo(void)
-{
+// Desenha o escudo em camadas para dar contraste e relevo.
+void desenhaEscudo() {
     glPushMatrix();
         glTranslatef(0.0f, 1.10f, 0.145f);
         glScalef(0.20f, 0.20f, 0.045f);
@@ -502,10 +487,9 @@ static void desenhaEscudo(void)
     glPopMatrix();
 }
 
-void desenhaCamisaCorinthians(void)
-{
+void desenhaCamisaCorinthians() {
     glPushMatrix();
-        /* Transformacao local: centra a camisa e preserva a escala do modelo. */
+        // Mantem todas as pecas da camisa no mesmo sistema de coordenadas.
         glTranslatef(0.0f, 0.0f, 0.0f);
         glRotatef(0.0f, 0.0f, 1.0f, 0.0f);
         glScalef(1.0f, 1.0f, 1.0f);
@@ -536,12 +520,11 @@ void desenhaCamisaCorinthians(void)
     glPopMatrix();
 }
 
-void desenhaCamisaAtletico(void)
-{
+void desenhaCamisaAtletico() {
     int i;
 
     glPushMatrix();
-        /* A camisa fica no plano XY; a face frontal aponta para +Z. */
+        // A frente da camisa fica voltada para +Z.
         glTranslatef(0.0f, 0.0f, 0.0f);
         glRotatef(0.0f, 0.0f, 1.0f, 0.0f);
         glScalef(1.0f, 1.0f, 1.0f);
@@ -550,7 +533,7 @@ void desenhaCamisaAtletico(void)
         desenhaBloco(0.0f, 0.88f, 0.0f, 1.18f, 1.38f, 0.24f,
                      0.0f, 0.95f, 0.94f, 0.90f);
 
-        /* Cinco faixas pretas estreitas sobre a frente branca do corpo. */
+        // As cinco faixas formam o padrao listrado do uniforme.
         for (i = 0; i < 5; ++i)
         {
             const float faixaX = -0.42f + (float)i * 0.21f;
@@ -576,9 +559,8 @@ void desenhaCamisaAtletico(void)
     glPopMatrix();
 }
 
-void desenhaTacaLibertadores(void)
-{
-    /* Os cilindros GLU ficam verticais; a copa e as alcas compoem a taca. */
+void desenhaTacaLibertadores() {
+    // Cilindros, alcas e aneis formam o trofeu.
     glPushMatrix();
         glTranslatef(0.0f, 0.0f, 0.0f);
         glRotatef(0.0f, 0.0f, 1.0f, 0.0f);
@@ -612,42 +594,40 @@ void desenhaTacaLibertadores(void)
     glPopMatrix();
 }
 
-/* A bola e construida como um icosaedro truncado: 12 pentagonos pretos
-   e 20 hexagonos brancos. Cada face e projetada sobre uma esfera para dar
-   o aspecto arredondado de uma bola de futebol tradicional. */
+// A bola usa 12 pentagonos e 20 hexagonos projetados sobre uma esfera.
 #define ICOSA_VERTICES 12
 #define ICOSA_FACES 20
 
 typedef struct { float x, y, z; } Vetor3;
 
-static Vetor3 normalizaVetor(Vetor3 v)
-{
+// Retorna o vetor com comprimento unitario.
+Vetor3 normalizaVetor(Vetor3 v) {
     const float tamanho = sqrtf(v.x*v.x + v.y*v.y + v.z*v.z);
     if (tamanho > 0.0f) { v.x /= tamanho; v.y /= tamanho; v.z /= tamanho; }
     return v;
 }
 
-static Vetor3 somaVetor(Vetor3 a, Vetor3 b)
-{ Vetor3 r = {a.x+b.x, a.y+b.y, a.z+b.z}; return r; }
+// Soma dois vetores componente a componente.
+Vetor3 somaVetor(Vetor3 a, Vetor3 b) { Vetor3 r = {a.x+b.x, a.y+b.y, a.z+b.z}; return r; }
 
-static Vetor3 subtraiVetor(Vetor3 a, Vetor3 b)
-{ Vetor3 r = {a.x-b.x, a.y-b.y, a.z-b.z}; return r; }
+// Subtrai b de a.
+Vetor3 subtraiVetor(Vetor3 a, Vetor3 b) { Vetor3 r = {a.x-b.x, a.y-b.y, a.z-b.z}; return r; }
 
-static Vetor3 multiplicaVetor(Vetor3 a, float k)
-{ Vetor3 r = {a.x*k, a.y*k, a.z*k}; return r; }
+// Escala um vetor pelo fator informado.
+Vetor3 multiplicaVetor(Vetor3 a, float k) { Vetor3 r = {a.x*k, a.y*k, a.z*k}; return r; }
 
-static float produtoEscalar(Vetor3 a, Vetor3 b)
-{ return a.x*b.x + a.y*b.y + a.z*b.z; }
+// Calcula o produto escalar entre dois vetores.
+float produtoEscalar(Vetor3 a, Vetor3 b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
 
-static Vetor3 produtoVetorial(Vetor3 a, Vetor3 b)
-{
+// Calcula o vetor perpendicular a a e b.
+Vetor3 produtoVetorial(Vetor3 a, Vetor3 b) {
     Vetor3 r = {a.y*b.z-a.z*b.y, a.z*b.x-a.x*b.z, a.x*b.y-a.y*b.x};
     return r;
 }
 
-static void desenhaFaceBola(const Vetor3 *pontos, int quantidade,
-                            float vermelho, float verde, float azul)
-{
+// Preenche uma face da bola e contorna seus vertices sem afetar a iluminacao.
+void desenhaFaceBola(const Vetor3 *pontos, int quantidade,
+                            float vermelho, float verde, float azul) {
     Vetor3 centro = {0.0f, 0.0f, 0.0f};
     Vetor3 normal;
     int i;
@@ -677,8 +657,8 @@ static void desenhaFaceBola(const Vetor3 *pontos, int quantidade,
     }
 }
 
-static void desenhaBolaFutebol(void)
-{
+// Calcula e desenha as faces pentagonais e hexagonais da bola.
+void desenhaBolaFutebol() {
     const float phi = 1.61803398875f;
     Vetor3 vertices[ICOSA_VERTICES] = {
         {0,-1,-phi}, {0,-1,phi}, {0,1,-phi}, {0,1,phi},
@@ -693,7 +673,7 @@ static void desenhaBolaFutebol(void)
 
     for (i = 0; i < ICOSA_VERTICES; ++i) vertices[i] = normalizaVetor(vertices[i]);
 
-    /* Descobre as 30 arestas pela menor distancia entre vertices. */
+    // Vertices vizinhos sao os que estao a menor distancia entre si.
     for (i = 0; i < ICOSA_VERTICES; ++i)
         for (j = i + 1; j < ICOSA_VERTICES; ++j)
         {
@@ -705,7 +685,7 @@ static void desenhaBolaFutebol(void)
             }
         }
 
-    /* Cada tripla coplanar que forma uma face convexa e um triangulo do icosaedro. */
+    // Seleciona triplas que formam as faces externas do icosaedro.
     for (i = 0; i < ICOSA_VERTICES; ++i)
         for (j = i + 1; j < ICOSA_VERTICES; ++j)
             for (k = j + 1; k < ICOSA_VERTICES; ++k)
@@ -742,7 +722,7 @@ static void desenhaBolaFutebol(void)
         glRotatef(rotacaoBola, 0.0f, 0.0f, 1.0f);
         glScalef(RAIO_BOLA, RAIO_BOLA, RAIO_BOLA);
 
-        /* Pentagono em cada um dos 12 vertices originais. */
+        // Cada vertice original define um dos 12 pentagonos pretos.
         for (i = 0; i < ICOSA_VERTICES; ++i)
         {
             Vetor3 pontos[5];
@@ -772,7 +752,7 @@ static void desenhaBolaFutebol(void)
             }
         }
 
-        /* Hexagonos brancos nas 20 faces triangulares originais. */
+        // Cada face triangular define um dos 20 hexagonos brancos.
         for (i = 0; i < numeroFaces; ++i)
         {
             const int a = faces[i][0], b = faces[i][1], c = faces[i][2];
@@ -787,7 +767,7 @@ static void desenhaBolaFutebol(void)
         }
     glPopMatrix();
 
-    /* Sombra discreta diretamente abaixo da bola; preserva o estado de luz. */
+    // A sombra acompanha a bola e a iluminacao anterior e restaurada ao final.
     {
         const GLboolean iluminacaoAnterior = glIsEnabled(GL_LIGHTING);
         glDisable(GL_LIGHTING);
@@ -805,8 +785,8 @@ static void desenhaBolaFutebol(void)
     }
 }
 
-static void desenhaExposicoes(void)
-{
+// Posiciona os tres expositores, as pecas, a bola e suas placas.
+void desenhaExposicoes() {
     const GLfloat materialTecido[] = {0.16f, 0.16f, 0.16f, 1.0f};
     const GLfloat materialMetal[] = {0.62f, 0.58f, 0.42f, 1.0f};
 
@@ -814,14 +794,14 @@ static void desenhaExposicoes(void)
     desenhaPedestal(POS_TACA_X, POS_OBRAS_Z);
     desenhaPedestal(POS_ATLETICO_X, POS_OBRAS_Z);
 
-    /* Esquerda: Corinthians. */
+    // Camisa do Corinthians a esquerda.
     glPushMatrix();
         glTranslatef(POS_CORINTHIANS_X, ALTURA_PEDESTAL, POS_OBRAS_Z);
         configuraMaterial(materialTecido, 18.0f);
         desenhaCamisaCorinthians();
     glPopMatrix();
 
-    /* Centro: taça da Libertadores. A rotação usa o centro do troféu como pivô. */
+    // Rotaciona o trofeu em torno do proprio centro.
     glPushMatrix();
         glTranslatef(POS_TACA_X, ALTURA_PEDESTAL + 0.82f, POS_OBRAS_Z);
         glRotatef(anguloAnimacao, 0.0f, 1.0f, 0.0f);
@@ -830,17 +810,17 @@ static void desenhaExposicoes(void)
         desenhaTacaLibertadores();
     glPopMatrix();
 
-    /* Direita: Atlético-MG. */
+    // Camisa do Atletico-MG a direita.
     glPushMatrix();
         glTranslatef(POS_ATLETICO_X, ALTURA_PEDESTAL, POS_OBRAS_Z);
         configuraMaterial(materialTecido, 18.0f);
         desenhaCamisaAtletico();
     glPopMatrix();
 
-    /* A bola percorre a parte frontal da sala, sem atravessar os pedestais. */
+    // A bola percorre a parte frontal da sala.
     desenhaBolaFutebol();
 
-    /* As placas ficam por ultimo para que nenhuma geometria cubra as letras. */
+    // As placas sao desenhadas por ultimo para manter as legendas visiveis.
     desenhaPlaca(POS_CORINTHIANS_X, 1.03f, POS_OBRAS_Z + 0.84f,
                  "CORINTHIANS");
     desenhaPlaca(POS_TACA_X, 1.03f, POS_OBRAS_Z + 0.84f,
@@ -849,20 +829,19 @@ static void desenhaExposicoes(void)
                  "ATLETICO MINEIRO");
 }
 
-void desenhaCena(void)
-{
+void desenhaCena() {
+    // Atualiza luz e sombreamento antes de desenhar a sala e as pecas.
     glMatrixMode(GL_MODELVIEW);
     glShadeModel(sombreamentoSuave ? GL_SMOOTH : GL_FLAT);
     configuraIluminacao();
     desenhaAmbiente();
-    /* Os cones sao desenhados antes das pecas para que camisas e trofeu
-       interrompam visualmente a luz, em vez de parecerem transparentes. */
+    // Os objetos ocultam os cones de luz em vez de parecerem transparentes.
     desenhaFachosDeLuz();
     desenhaExposicoes();
 }
 
-void inicializaCena(void)
-{
+void inicializaCena() {
+    // Prepara o sombreamento e o quadric GLU usado pelos cilindros.
     glShadeModel(GL_SMOOTH);
 
     if (quadric == NULL)
@@ -877,14 +856,14 @@ void inicializaCena(void)
     ultimoTempoAnimacao = glutGet(GLUT_ELAPSED_TIME);
 }
 
-void alternaAnimacao(void)
-{
+void alternaAnimacao() {
+    // Inverte o estado da animacao e reinicia a referencia de tempo.
     animacaoLigada = !animacaoLigada;
     ultimoTempoAnimacao = glutGet(GLUT_ELAPSED_TIME);
 }
 
-void atualizaAnimacao(void)
-{
+void atualizaAnimacao() {
+    // Avanca a animacao usando o tempo decorrido desde a ultima chamada.
     const int tempoAtual = glutGet(GLUT_ELAPSED_TIME);
 
     if (animacaoLigada)
@@ -892,7 +871,7 @@ void atualizaAnimacao(void)
         float deltaSegundos = (float)(tempoAtual - ultimoTempoAnimacao) / 1000.0f;
         float deslocamento;
 
-        /* Evita saltos grandes quando a janela perde o foco por alguns instantes. */
+        // Limita o intervalo para evitar saltos apos uma pausa do aplicativo.
         if (deltaSegundos < 0.0f)
             deltaSegundos = 0.0f;
         if (deltaSegundos > 0.05f)
@@ -915,7 +894,7 @@ void atualizaAnimacao(void)
             direcaoBola = 1.0f;
         }
 
-        /* A bola gira enquanto avanca e sobe/desce em ciclos de quique. */
+        // A rotacao acompanha o deslocamento; a senoide simula os quiques.
         rotacaoBola -= (deslocamento / RAIO_BOLA) * 57.2957795f;
         faseQuicada += 4.2f * deltaSegundos;
         alturaBola = RAIO_BOLA + 0.30f * fabsf(sinf(faseQuicada));
@@ -924,8 +903,8 @@ void atualizaAnimacao(void)
     ultimoTempoAnimacao = tempoAtual;
 }
 
-void alternaIluminacao(void)
-{
+void alternaIluminacao() {
+    // Avanca pelo ciclo de tres modos de iluminacao.
     modoIluminacao = (modoIluminacao + 1) % 3;
 
     if (modoIluminacao == MODO_ESCURO)
@@ -936,8 +915,8 @@ void alternaIluminacao(void)
         printf("Modo extra: tres spots direcionais, fachos conicos e luz de preenchimento.\n");
 }
 
-void usaFlat(void)
-{
+void usaFlat() {
+    // Seleciona normais por face para destacar as facetas.
     sombreamentoSuave = 0;
     glShadeModel(GL_FLAT);
     if (quadric != NULL)
@@ -945,8 +924,8 @@ void usaFlat(void)
     printf("Sombreamento FLAT ativado: superficies curvas com facetas visiveis.\n");
 }
 
-void usaSmooth(void)
-{
+void usaSmooth() {
+    // Interpola as normais para suavizar as superficies curvas.
     sombreamentoSuave = 1;
     glShadeModel(GL_SMOOTH);
     if (quadric != NULL)

@@ -20,8 +20,7 @@ static int perspectiva = 1;
 /* Escala do volume ortografico. Ajusta o enquadramento sem introduzir perspectiva. */
 static float escalaOrto = 1.0f;
 
-static float limita(float valor, float minimo, float maximo)
-{
+static float limita(float valor, float minimo, float maximo) {
     if (valor < minimo)
         return minimo;
     if (valor > maximo)
@@ -29,8 +28,7 @@ static float limita(float valor, float minimo, float maximo)
     return valor;
 }
 
-static void calculaFrente(float *frenteX, float *frenteY, float *frenteZ)
-{
+static void calculaFrente(float *frenteX, float *frenteY, float *frenteZ) {
     const float yawRad = yaw * GRAUS_PARA_RADIANOS;
     const float pitchRad = pitch * GRAUS_PARA_RADIANOS;
     const float cosPitch = cosf(pitchRad);
@@ -40,15 +38,13 @@ static void calculaFrente(float *frenteX, float *frenteY, float *frenteZ)
     *frenteZ = sinf(yawRad) * cosPitch;
 }
 
-static void limitaPosicao(void)
-{
+static void limitaPosicao() {
     camX = limita(camX, -LIMITE_X, LIMITE_X);
     camY = limita(camY, ALTURA_MINIMA_CAMERA, ALTURA_MAXIMA_CAMERA);
     camZ = limita(camZ, -LIMITE_Z, LIMITE_Z);
 }
 
-void inicializaCamera(void)
-{
+void inicializaCamera() {
     camX = 0.0f;
     camY = 2.5f;
     camZ = 7.0f;
@@ -58,8 +54,7 @@ void inicializaCamera(void)
     escalaOrto = 1.0f;
 }
 
-void aplicaCamera(void)
-{
+void aplicaCamera() {
     float frenteX;
     float frenteY;
     float frenteZ;
@@ -82,8 +77,7 @@ void aplicaCamera(void)
               cimaX, cimaY, cimaZ);
 }
 
-void configuraProjecao(int largura, int altura)
-{
+void configuraProjecao(int largura, int altura) {
     const float aspecto = (altura > 0) ? (float)largura / (float)altura : 1.0f;
 
     glMatrixMode(GL_PROJECTION);
@@ -109,14 +103,12 @@ void configuraProjecao(int largura, int altura)
     glMatrixMode(GL_MODELVIEW);
 }
 
-void usaPerspectiva(void)
-{
+void usaPerspectiva() {
     perspectiva = 1;
     escalaOrto = 1.0f;
 }
 
-void usaOrtografica(void)
-{
+void usaOrtografica() {
     perspectiva = 0;
     escalaOrto = 1.0f;
 
@@ -126,8 +118,7 @@ void usaOrtografica(void)
     pitch = limita(pitch, PITCH_MIN_ORTOGRAFICO, PITCH_MAX_ORTOGRAFICO);
 }
 
-void moveFrente(float distancia)
-{
+void moveFrente(float distancia) {
     float frenteX;
     float frenteY;
     float frenteZ;
@@ -153,8 +144,7 @@ void moveFrente(float distancia)
     limitaPosicao();
 }
 
-void moveLateral(float distancia)
-{
+void moveLateral(float distancia) {
     float frenteX;
     float frenteY;
     float frenteZ;
@@ -178,8 +168,7 @@ void moveLateral(float distancia)
     limitaPosicao();
 }
 
-void moveVertical(float distancia)
-{
+void moveVertical(float distancia) {
     /* Q/E mudam somente a altura da camera. A orientacao permanece estavel;
        alterar pitch a cada movimento fazia o horizonte girar e podia
        desorganizar a visualizacao ortografica. A inclinacao e controlada
@@ -188,13 +177,11 @@ void moveVertical(float distancia)
     limitaPosicao();
 }
 
-void giraYaw(float graus)
-{
+void giraYaw(float graus) {
     yaw += graus;
 }
 
-void giraPitch(float graus)
-{
+void giraPitch(float graus) {
     /* A sala e relativamente rasa: uma inclinacao vertical grande faz a
        linha de visao passar acima ou abaixo das pecas. No modo ortografico,
        usamos uma faixa curta (-9 a +6 graus) para manter os tres expositores
